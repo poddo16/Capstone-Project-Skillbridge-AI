@@ -14,6 +14,12 @@ def create_app():
     CORS(app)
     db.init_app(app)
 
+    from app.routes.user_routes import user_bp
+    from app.routes.skill_routes import skill_bp
+
+    app.register_blueprint(user_bp)
+    app.register_blueprint(skill_bp)
+
     with app.app_context():
         db.create_all()
 
