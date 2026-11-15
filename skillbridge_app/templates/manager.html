@@ -1,0 +1,627 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>SkillBridge Manager Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            padding: 30px;
+        }
+        h1 { color: #24466e; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        th {
+            background: #24466e;
+            color: white;
+        }
+        button {
+            padding: 8px 12px;
+            cursor: pointer;
+            margin: 3px;
+            border: none;
+            border-radius: 4px;
+        }
+        .approve {
+            background: #238636;
+            color: white;
+        }
+        .reject {
+            background: #c0392b;
+            color: white;
+        }
+
+.card {
+    background: white;
+    padding: 20px;
+    margin-top: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+#managerTrainingResults .card {
+    border-left: 4px solid #24466e;
+}
+
+#managerTrainingResults h4 {
+    color: #24466e;
+    margin-bottom: 8px;
+}
+
+#managerTrainingResults ul {
+    margin-bottom: 20px;
+}
+
+    </style>
+</head>
+<body>
+
+<h1>SkillBridge Manager Dashboard</h1>
+<h2>Pending Skill Assessments</h2>
+
+<p id="message" role="status"></p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Employee</th>
+            <th>Skill</th>
+            <th>Level</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody id="assessmentTable"></tbody>
+</table>
+<section class="card">
+    <h2>Employee Training Review</h2>
+
+    <p>
+        Review employee skill gaps, training priorities,
+        and recommended courses.
+    </p>
+
+    <button type="button" onclick="loadManagerTrainingPlans()">
+        View Employee Training Plans
+    </button>
+
+    <p id="managerTrainingStatus" role="status"></p>
+
+    <div id="managerTrainingResults"></div>
+</section>
+
+<section class="card">
+    <h2>Manager Training Completion Verification</h2>
+
+    <p>
+        Review completed employee training courses
+        and verify their completion.
+    </p>
+
+    <button type="button" onclick="loadCompletedTraining()">
+        View Completed Training
+    </button>
+
+    <p id="completionMessage" role="status"></p>
+
+    <div id="completedTrainingResults"></div>
+</section>
+
+<section class="card">
+    <h2>Manager Training Progress Overview</h2>
+
+    <p>
+        Monitor employee training completion
+        and manager verification.
+    </p>
+
+    <button type="button"
+            onclick="loadManagerProgress()">
+        View Employee Progress
+    </button>
+
+    <p id="managerProgressStatus" role="status"></p>
+
+    <div id="managerProgressResults"></div>
+</section>
+
+
+<section class="card">
+    <h2>Recommended Training Progress</h2>
+    <p>
+        Compare recommended courses with employee
+        completion and manager verification.
+    </p>
+
+    <button type="button"
+            onclick="loadRecommendedProgress()">
+        View Recommended Training Progress
+    </button>
+
+    <p id="recommendedProgressStatus" role="status"></p>
+    <div id="recommendedProgressResults"></div>
+</section>
+
+<script>
+async function loadAssessments() {
+    const table = document.getElementById("assessmentTable");
+    const message = document.getElementById("message");
+
+    try {
+        const response = await fetch("/api/manager/pending");
+
+        if (!response.ok) {
+            throw new Error("Unable to load assessments.");
+        }
+
+        const assessments = await response.json();
+        table.replaceChildren();
+
+        if (assessments.length === 0) {
+            message.textContent = "No pending assessments.";
+            return;
+        }
+
+        message.textContent = "";
+
+        assessments.forEach(item => {
+            const row = document.createElement("tr");
+
+            for (const value of [
+                item.employee_name,
+                item.skill_name,
+                item.proficiency_level,
+                item.verification_status
+            ]) {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            }
+
+            const actionCell = document.createElement("td");
+
+            for (const status of ["approved", "rejected"]) {
+                const button = document.createElement("button");
+                button.textContent =
+                    status === "approved" ? "Approve" : "Reject";
+                button.className =
+                    status === "approved" ? "approve" : "reject";
+
+                button.addEventListener("click", () => {
+                    verifyAssessment(item.assessment_id, status);
+                });
+
+                actionCell.appendChild(button);
+            }
+
+            row.appendChild(actionCell);
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function verifyAssessment(id, status) {
+    const message = document.getElementById("message");
+
+    if (!confirm(`Mark assessment ${id} as ${status}?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/manager/verify/${id}`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ status })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Verification failed.");
+        }
+
+        await loadAssessments();
+        message.textContent = `Assessment ${id} ${status}.`;
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+loadAssessments();
+
+
+
+async function loadManagerTrainingPlans() {
+    const status = document.getElementById(
+        "managerTrainingStatus"
+    );
+
+    const results = document.getElementById(
+        "managerTrainingResults"
+    );
+
+    status.textContent = "Loading employee training plans...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            "/api/manager/training-plans"
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to retrieve training plans.");
+        }
+
+        const data = await response.json();
+
+        status.textContent =
+            `${data.total_employee_role_plans} training plans found.`;
+
+        if (data.employees.length === 0) {
+            results.textContent =
+                "No approved employee training plans found.";
+            return;
+        }
+
+        for (const employee of data.employees) {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const heading = document.createElement("h3");
+            heading.textContent = employee.employee_name;
+
+            const role = document.createElement("p");
+            role.textContent =
+                `Target Role: ${employee.target_role}`;
+
+            card.append(heading, role);
+
+            for (const item of employee.training_plan) {
+                const section = document.createElement("div");
+
+                const title = document.createElement("h4");
+                title.textContent =
+                    `${item.skill_name} — ${item.priority} Priority`;
+
+                const details = document.createElement("p");
+                details.textContent =
+                    `Current: ${item.current_level} | ` +
+                    `Required: ${item.required_level} | ` +
+                    `Gap: ${item.skill_gap}`;
+
+                const courseHeading = document.createElement("p");
+                courseHeading.textContent = "Recommended Courses:";
+
+                const courseList = document.createElement("ul");
+
+                for (const course of item.recommended_courses) {
+                    const li = document.createElement("li");
+                    li.textContent = course.course_title;
+                    courseList.appendChild(li);
+                }
+
+                section.append(
+                    title,
+                    details,
+                    courseHeading,
+                    courseList
+                );
+
+                card.appendChild(section);
+            }
+
+            if (employee.training_plan.length === 0) {
+                const complete = document.createElement("p");
+                complete.textContent =
+                    "All target role skill requirements are met.";
+                card.appendChild(complete);
+            }
+
+            results.appendChild(card);
+        }
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+async function loadCompletedTraining() {
+    const message = document.getElementById("completionMessage");
+    const results = document.getElementById("completedTrainingResults");
+
+    message.textContent = "Loading completed training...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            "/api/manager/completed-training"
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load completed training.");
+        }
+
+        const courses = await response.json();
+
+        if (courses.length === 0) {
+            message.textContent = "No completed training found.";
+            return;
+        }
+
+        message.textContent =
+            `${courses.length} completed training record(s) found.`;
+
+        for (const course of courses) {
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const heading = document.createElement("h3");
+            heading.textContent = course.employee_name;
+
+            const courseTitle = document.createElement("p");
+            courseTitle.textContent =
+                `Course: ${course.course_title}`;
+
+            const verification = document.createElement("p");
+            verification.textContent = course.manager_verified
+                ? "Verification: Approved"
+                : "Verification: Pending";
+
+            card.append(heading, courseTitle, verification);
+
+            if (!course.manager_verified) {
+                const button = document.createElement("button");
+                button.textContent = "Verify Completion";
+                button.className = "approve";
+
+                button.addEventListener("click", () => {
+                    verifyTrainingCompletion(course.progress_id);
+                });
+
+                card.appendChild(button);
+            }
+
+            results.appendChild(card);
+        }
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function verifyTrainingCompletion(progressId) {
+    const message = document.getElementById("completionMessage");
+
+    if (!confirm("Verify that this employee completed the course?")) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/api/manager/verify-training/${progressId}`,
+            {
+                method: "POST"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Training verification failed."
+            );
+        }
+
+        await loadCompletedTraining();
+
+        message.textContent =
+            "Training completion verified successfully.";
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function loadManagerProgress() {
+    const status = document.getElementById(
+        "managerProgressStatus"
+    );
+    const results = document.getElementById(
+        "managerProgressResults"
+    );
+
+    status.textContent = "Loading employee progress...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            "/api/manager/training-progress"
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load training progress.");
+        }
+
+        const data = await response.json();
+
+        status.textContent =
+            `${data.total_employees} employee(s) found.`;
+
+        const table = document.createElement("table");
+
+        const header = document.createElement("tr");
+
+        for (const title of [
+            "Employee",
+            "Tracked",
+            "Completed",
+            "Verified",
+            "Progress"
+        ]) {
+            const th = document.createElement("th");
+            th.textContent = title;
+            header.appendChild(th);
+        }
+
+        table.appendChild(header);
+
+        for (const employee of data.employees) {
+            const row = document.createElement("tr");
+
+            for (const value of [
+                employee.employee_name,
+                employee.total_courses,
+                employee.completed,
+                employee.manager_verified
+            ]) {
+                const td = document.createElement("td");
+                td.textContent = value;
+                row.appendChild(td);
+            }
+
+            const progressCell = document.createElement("td");
+
+            const progress = document.createElement("progress");
+            progress.max = 100;
+            progress.value = employee.completion_percentage;
+            progress.style.width = "150px";
+
+            const label = document.createElement("span");
+            label.textContent =
+                ` ${employee.completion_percentage}%`;
+
+            progressCell.append(progress, label);
+            row.appendChild(progressCell);
+
+            table.appendChild(row);
+        }
+
+        results.appendChild(table);
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+async function loadRecommendedProgress() {
+    const status = document.getElementById(
+        "recommendedProgressStatus"
+    );
+    const results = document.getElementById(
+        "recommendedProgressResults"
+    );
+
+    status.textContent = "Loading recommended training...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            "/api/manager/training-plans"
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load employee plans.");
+        }
+
+        const data = await response.json();
+
+        if (data.employees.length === 0) {
+            status.textContent = "No employee plans found.";
+            return;
+        }
+
+        let loaded = 0;
+
+        for (const employee of data.employees) {
+            const progressResponse = await fetch(
+                `/api/employee/${employee.employee_id}` +
+                `/recommended-training-progress/${employee.role_id}`
+            );
+
+            if (!progressResponse.ok) {
+                throw new Error(
+                    `Unable to load progress for ${employee.employee_name}.`
+                );
+            }
+
+            const progressData = await progressResponse.json();
+
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                `${employee.employee_name} — ${employee.target_role}`;
+
+            const summary = document.createElement("p");
+            summary.textContent =
+                `Completed: ${progressData.completed_courses} / ` +
+                `${progressData.total_recommended_courses} | ` +
+                `Manager Verified: ${progressData.manager_verified_courses}`;
+
+            const bar = document.createElement("progress");
+            bar.max = 100;
+            bar.value = progressData.completion_percentage;
+            bar.style.width = "250px";
+
+            const percentage = document.createElement("p");
+            percentage.textContent =
+                `Recommended Training Completion: ` +
+                `${progressData.completion_percentage}%`;
+
+            card.append(heading, summary, bar, percentage);
+
+            const courseHeading = document.createElement("h4");
+            courseHeading.textContent = "Recommended Courses";
+            card.appendChild(courseHeading);
+
+            const list = document.createElement("ul");
+
+            for (const course of progressData.courses) {
+                const item = document.createElement("li");
+
+                item.textContent =
+                    `${course.course_title} — ${course.status}` +
+                    (course.manager_verified
+                        ? " (Manager Verified)"
+                        : "");
+
+                list.appendChild(item);
+            }
+
+            card.appendChild(list);
+            results.appendChild(card);
+            loaded++;
+        }
+
+        status.textContent =
+            `${loaded} employee training plan(s) loaded.`;
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,883 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>SkillBridge AI Dashboard</title>
+
+    <style>
+        .gap-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    background: white;
+}
+
+.gap-table th,
+.gap-table td {
+    padding: 14px;
+    border: 1px solid #ddd;
+    text-align: left;
+}
+
+.gap-table th {
+    background-color: #174a78;
+    color: white;
+}
+
+.gap-table tr:nth-child(even) {
+    background-color: #f3f6fa;
+}
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f6fa;
+            margin: 0;
+            color: #243247;
+        }
+
+        header {
+            background: #174a78;
+            color: white;
+            padding: 24px;
+            text-align: center;
+        }
+
+        main {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 16px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        button {
+            background: #174a78;
+            color: white;
+            padding: 12px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #103657;
+        }
+
+        input, select {
+            padding: 8px;
+            margin-top: 6px;
+            max-width: 100%;
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        .field label {
+            display: block;
+        }
+
+        .score {
+            color: #16724d;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>SkillBridge AI</h1>
+        <p>Employee Skill Development Dashboard</p>
+    </header>
+
+    <main>
+        <div class="card">
+            <h2>Welcome to SkillBridge</h2>
+            <p>
+                Discover your skill gaps and receive
+                AI-assisted training recommendations.
+            </p>
+
+            <button type="button"
+                    onclick="loadRecommendations()">
+                Generate Demo Recommendations
+            </button>
+        </div>
+
+        <div class="card">
+            <h2>Employee Skill Assessment</h2>
+            <p>Enter your information and proficiency levels (0–5).</p>
+
+            <form id="assessmentForm">
+                <div class="field">
+                    <label for="employeeName">
+                        Employee Name:
+                    </label>
+                    <input type="text"
+                           id="employeeName"
+                           required>
+                </div>
+
+                <div class="field">
+                    <label for="employeeEmail">
+                        Employee Email:
+                    </label>
+                    <input type="email"
+                           id="employeeEmail"
+                           required>
+                </div>
+
+                <div class="field">
+                    <label for="aws">AWS Cloud:</label>
+                    <select id="aws">
+                        <option value="0">0 - No experience</option>
+                        <option value="1">1 - Beginner</option>
+                        <option value="2">2 - Basic</option>
+                        <option value="3">3 - Intermediate</option>
+                        <option value="4">4 - Advanced</option>
+                        <option value="5">5 - Expert</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="networking">Networking:</label>
+                    <select id="networking">
+                        <option value="0">0 - No experience</option>
+                        <option value="1">1 - Beginner</option>
+                        <option value="2">2 - Basic</option>
+                        <option value="3">3 - Intermediate</option>
+                        <option value="4">4 - Advanced</option>
+                        <option value="5">5 - Expert</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="cybersecurity">
+                        Cybersecurity:
+                    </label>
+                    <select id="cybersecurity">
+                        <option value="0">0 - No experience</option>
+                        <option value="1">1 - Beginner</option>
+                        <option value="2">2 - Basic</option>
+                        <option value="3">3 - Intermediate</option>
+                        <option value="4">4 - Advanced</option>
+                        <option value="5">5 - Expert</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="role">Target Job Role:</label>
+                    <select id="role">
+                        <option value="cloud">
+                            Cloud Support Engineer
+                        </option>
+                        <option value="soc">
+                            SOC Analyst
+                        </option>
+                    </select>
+                </div>
+
+                <button type="submit">
+                    Submit Skill Assessment
+                </button>
+            </form>
+
+            <p id="submissionStatus" role="status"></p>
+        </div>
+<div class="card">
+    <h2>My Skill Gap Analysis</h2>
+
+    <p>
+        Compare your approved skills with the
+        requirements of your target job role.
+    </p>
+
+    <button type="button"
+            onclick="loadSkillGaps()">
+        Analyze My Skill Gaps
+    </button>
+
+    <p id="gapStatus" role="status"></p>
+
+    <div id="skillGapResults"
+         aria-live="polite"></div>
+</div>
+        <h2>Recommended Training Courses</h2>
+        <div id="results" aria-live="polite">
+            Click Generate Demo Recommendations to view
+            sample training recommendations.
+        </div>
+    </main>
+<div class="card">
+    <h2>My Personalized Training Plan</h2>
+    <p>
+        View prioritized training courses based on
+        your approved skills and target job role.
+    </p>
+
+    <button type="button" onclick="loadTrainingPlan()">
+        Generate My Training Plan
+    </button>
+
+    <p id="trainingPlanStatus" role="status"></p>
+    <div id="trainingPlanResults"></div>
+</div>
+
+<div class="card">
+    <h2>Update My Training Progress</h2>
+
+    <p>Select a course and update your training status.</p>
+
+    <label for="progressCourse">Training Course:</label>
+    <select id="progressCourse">
+        <option value="NET101">Networking Fundamentals</option>
+        <option value="NET201">Network Administration</option>
+        <option value="AWS101">AWS Cloud Fundamentals</option>
+        <option value="AWS201">AWS Solutions Architecture</option>
+        <option value="CYB101">Cybersecurity Fundamentals</option>
+        <option value="CYB201">SOC Analyst Fundamentals</option>
+    </select>
+
+    <label for="progressStatus">Training Status:</label>
+    <select id="progressStatus">
+        <option value="Not Started">Not Started</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+    </select>
+
+    <button type="button" onclick="saveTrainingProgress()">
+        Save Training Progress
+    </button>
+
+    <p id="progressMessage" role="status"></p>
+</div>
+
+<div class="card">
+    <h2>My Training Progress Summary</h2>
+
+    <p>
+        Track your completed courses and
+        manager-verified training.
+    </p>
+
+    <button type="button" onclick="loadTrainingSummary()">
+        View My Training Progress
+    </button>
+
+    <p id="trainingSummaryMessage" role="status"></p>
+
+    <div id="trainingSummaryResults"></div>
+</div>
+
+
+    <script>
+        async function loadRecommendations() {
+            const results = document.getElementById("results");
+            results.textContent = "Loading recommendations...";
+
+            try {
+                const response = await fetch(
+                    "/api/demo/recommendations"
+                );
+
+                if (!response.ok) {
+                    throw new Error("API request failed");
+                }
+
+                const data = await response.json();
+                results.replaceChildren();
+
+                const courses = data.recommendations || [];
+
+                if (courses.length === 0) {
+                    results.textContent =
+                        "No matching courses found.";
+                    return;
+                }
+
+                courses.forEach(course => {
+                    const card = document.createElement("div");
+                    card.className = "card";
+
+                    const title = document.createElement("h3");
+                    title.textContent =
+                        `${course.rank}. ${course.title}`;
+
+                    const score = document.createElement("p");
+                    score.className = "score";
+                    score.textContent =
+                        `Relevance score: ${course.relevance_score}`;
+
+                    const explanation = document.createElement("p");
+                    explanation.textContent =
+                        course.explanation || "";
+
+                    card.append(title, score, explanation);
+                    results.appendChild(card);
+                });
+
+            } catch (error) {
+                results.textContent =
+                    "Unable to load recommendations. " +
+                    "Check that Flask is running.";
+            }
+        }
+
+        async function submitSkills() {
+            const name = document
+                .getElementById("employeeName")
+                .value.trim();
+
+            const email = document
+                .getElementById("employeeEmail")
+                .value.trim();
+
+            const skills = {
+                "AWS Cloud": Number(
+                    document.getElementById("aws").value
+                ),
+                "Networking": Number(
+                    document.getElementById("networking").value
+                ),
+                "Cybersecurity": Number(
+                    document.getElementById("cybersecurity").value
+                )
+            };
+
+            const targetRole =
+                document.getElementById("role").value;
+
+            const status =
+                document.getElementById("submissionStatus");
+
+            status.textContent =
+                "Saving assessment to PostgreSQL...";
+
+            try {
+                const response = await fetch(
+                    "/api/employee/skills",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+    employee_name: document.getElementById("employeeName").value,
+    employee_email: document.getElementById("employeeEmail").value,
+    skills: skills,
+    target_role: targetRole
+})
+                        
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.error || "Submission failed."
+                    );
+                }
+                status.textContent = result.message;
+                if (result.employee_id != null) {
+    sessionStorage.setItem(
+        "skillbridge_employee_id",
+        String(result.employee_id)
+    );
+}
+
+            } catch (error) {
+                status.textContent =
+                    "Error: " + error.message;
+            }
+        }
+
+        document.getElementById("assessmentForm")
+            .addEventListener("submit", function(event) {
+                event.preventDefault();
+                submitSkills();
+            });
+
+async function loadSkillGaps() {
+    const status = document.getElementById("gapStatus");
+    const results = document.getElementById("skillGapResults");
+const employeeId = Number(
+    sessionStorage.getItem("skillbridge_employee_id")
+);
+
+const selectedRole =
+    document.getElementById("role").value;
+
+const roleIds = {
+    cloud: 1,
+    soc: 2
+};
+
+const roleId = roleIds[selectedRole];
+
+if (!Number.isInteger(employeeId) || employeeId <= 0) {
+    status.textContent =
+        "Please submit your skill assessment first.";
+    return;
+}
+
+if (!roleId) {
+    status.textContent =
+        "Please select a valid target job role.";
+    return;
+}
+    // Temporary test IDs from the working API.
+  
+
+if (!Number.isInteger(employeeId) || employeeId <= 0) {
+    status.textContent =
+        "Please submit your skill assessment first.";
+    return;
+}
+
+if (!roleId) {
+    status.textContent =
+        "Please select a valid target job role.";
+    return;
+} 
+
+    status.textContent = "Analyzing skill gaps...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            `/api/employee/${employeeId}/skill-gaps/${roleId}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to load skill gaps.");
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.skill_gaps)) {
+            throw new Error("Unexpected API response.");
+        }
+
+        if (data.skill_gaps.length === 0) {
+            status.textContent = "No skill gaps found.";
+            return;
+        }
+
+        const table = document.createElement("table");
+        table.className = "gap-table";
+
+        const header = document.createElement("tr");
+
+        for (const label of [
+            "Skill", "Current", "Required", "Gap"
+        ]) {
+            const th = document.createElement("th");
+            th.textContent = label;
+            header.appendChild(th);
+        }
+
+        table.appendChild(header);
+
+        const courseHeading = document.createElement("h3");
+        courseHeading.textContent = "Recommended Training";
+        const courseList = document.createElement("ul");
+        const seenCourses = new Set();
+
+        data.skill_gaps.forEach(skill => {
+            const row = document.createElement("tr");
+
+            for (const value of [
+                skill.skill_name,
+                skill.employee_level,
+                skill.required_level,
+                skill.skill_gap
+            ]) {
+                const td = document.createElement("td");
+                td.textContent = String(value);
+                row.appendChild(td);
+            }
+
+            table.appendChild(row);
+
+            (skill.recommendations || []).forEach(course => {
+                if (!seenCourses.has(course.course_id)) {
+                    seenCourses.add(course.course_id);
+
+                    const li = document.createElement("li");
+                    li.textContent = course.course_title;
+                    courseList.appendChild(li);
+                }
+            });
+        });
+
+        results.appendChild(table);
+        results.appendChild(courseHeading);
+
+        if (seenCourses.size > 0) {
+            results.appendChild(courseList);
+        } else {
+            const p = document.createElement("p");
+            p.textContent = "No matching courses available.";
+            results.appendChild(p);
+        }
+
+        status.textContent = "Skill gap analysis completed.";
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+
+
+   
+async function loadTrainingPlan() {
+    const status = document.getElementById("trainingPlanStatus");
+    const results = document.getElementById("trainingPlanResults");
+
+    status.textContent = "Generating training plan...";
+    results.replaceChildren();
+
+    try {
+        // Use the employee ID saved by the assessment form.
+        const employeeId = Number(
+            sessionStorage.getItem("skillbridge_employee_id")
+        );
+
+        if (!employeeId) {
+            throw new Error(
+                "Please submit your skill assessment first."
+            );
+        }
+
+        const roleId =
+            document.getElementById("role").value === "soc" ? 2 : 1;
+
+        const response = await fetch(
+            `/api/employee/${employeeId}/training-plan/${roleId}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to generate training plan.");
+        }
+
+        const data = await response.json();
+
+        if (data.training_plan.length === 0) {
+            status.textContent =
+                "No skill gaps found. All requirements are met!";
+            return;
+        }
+
+        for (const item of data.training_plan) {
+            const section = document.createElement("div");
+            section.className = "card";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                `${item.skill_name} — ${item.priority} Priority`;
+
+            const details = document.createElement("p");
+            details.textContent =
+                `Current: ${item.current_level} | ` +
+                `Required: ${item.required_level} | ` +
+                `Gap: ${item.skill_gap}`;
+
+            const list = document.createElement("ul");
+
+            for (const course of item.recommended_courses) {
+                const li = document.createElement("li");
+                li.textContent = course.course_title;
+                list.appendChild(li);
+            }
+
+            section.append(heading, details, list);
+            results.appendChild(section);
+        }
+
+        status.textContent = "Training plan generated successfully.";
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+async function saveTrainingProgress() {
+    const message = document.getElementById("progressMessage");
+
+    const employeeId = sessionStorage.getItem(
+        "skillbridge_employee_id"
+    );
+
+    if (!employeeId) {
+        message.textContent =
+            "Please submit your skill assessment first.";
+        return;
+    }
+
+    const courseId = document.getElementById(
+        "progressCourse"
+    ).value;
+
+    const status = document.getElementById(
+        "progressStatus"
+    ).value;
+
+    message.textContent = "Saving training progress...";
+
+    try {
+        const response = await fetch(
+            `/api/employee/${employeeId}/training-progress`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    course_id: courseId,
+                    status: status
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Unable to save training progress."
+            );
+        }
+
+        message.textContent =
+            `Training progress saved successfully: ${result.status}`;
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+async function loadTrainingSummary() {
+    const message = document.getElementById(
+        "trainingSummaryMessage"
+    );
+
+    const results = document.getElementById(
+        "trainingSummaryResults"
+    );
+
+    const employeeId = sessionStorage.getItem(
+        "skillbridge_employee_id"
+    );
+
+    if (!employeeId) {
+        message.textContent =
+            "Please submit your skill assessment first.";
+        return;
+    }
+
+    message.textContent = "Loading training progress...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            `/api/employee/${employeeId}/training-summary`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to load training progress."
+            );
+        }
+
+        const summary = document.createElement("div");
+
+        const fields = [
+            ["Total Tracked Courses", data.total_courses],
+            ["Not Started", data.not_started],
+            ["In Progress", data.in_progress],
+            ["Completed", data.completed],
+            ["Manager Verified", data.manager_verified]
+        ];
+
+        for (const [label, value] of fields) {
+            const item = document.createElement("p");
+            item.textContent = `${label}: ${value}`;
+            summary.appendChild(item);
+        }
+
+        const percentage = document.createElement("h3");
+        percentage.textContent =
+            `Training Completion: ${data.completion_percentage}%`;
+
+        const progressBar = document.createElement("progress");
+        progressBar.max = 100;
+        progressBar.value = data.completion_percentage;
+        progressBar.style.width = "100%";
+        progressBar.setAttribute(
+            "aria-label",
+            "Training completion percentage"
+        );
+
+        summary.append(percentage, progressBar);
+        results.appendChild(summary);
+
+        message.textContent =
+            "Training progress loaded successfully.";
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+}
+
+<section class="card">
+    <h2>My Recommended Training Progress</h2>
+
+    <p>
+        View your recommended courses, training progress,
+        and manager verification status.
+    </p>
+
+    <button type="button"
+            onclick="loadRecommendedTrainingProgress()">
+        View Recommended Training Progress
+    </button>
+
+    <p id="recommendedProgressStatus" role="status"></p>
+
+    <div id="recommendedProgressResults"></div>
+</section>
+
+async function loadRecommendedTrainingProgress() {
+    const status = document.getElementById(
+        "recommendedProgressStatus"
+    );
+
+    const results = document.getElementById(
+        "recommendedProgressResults"
+    );
+
+    const employeeId = sessionStorage.getItem(
+        "skillbridge_employee_id"
+    );
+
+    const roleSelect = document.getElementById("targetRole");
+
+    if (!employeeId) {
+        status.textContent =
+            "Please submit your skill assessment first.";
+        return;
+    }
+
+    if (!roleSelect) {
+        status.textContent =
+            "Target role selection was not found.";
+        return;
+    }
+
+    const roleIds = {
+        cloud: 1,
+        soc: 2
+    };
+
+    const roleId = roleIds[roleSelect.value];
+
+    if (!roleId) {
+        status.textContent = "Please select a valid job role.";
+        return;
+    }
+
+    status.textContent = "Loading recommended training...";
+    results.replaceChildren();
+
+    try {
+        const response = await fetch(
+            `/api/employee/${employeeId}/recommended-training-progress/${roleId}`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to load training progress."
+            );
+        }
+
+        status.textContent =
+            "Recommended training progress loaded successfully.";
+
+        const heading = document.createElement("h3");
+        heading.textContent =
+            `Training Progress — ${data.target_role}`;
+
+        const summary = document.createElement("p");
+        summary.textContent =
+            `Completed: ${data.completed_courses} / ` +
+            `${data.total_recommended_courses} | ` +
+            `Manager Verified: ${data.manager_verified_courses}`;
+
+        const progress = document.createElement("progress");
+        progress.max = 100;
+        progress.value = data.completion_percentage;
+        progress.style.width = "100%";
+
+        const percentage = document.createElement("p");
+        percentage.textContent =
+            `Training Completion: ${data.completion_percentage}%`;
+
+        const courseHeading = document.createElement("h3");
+        courseHeading.textContent = "Recommended Courses";
+
+        const list = document.createElement("ul");
+
+        for (const course of data.courses) {
+            const item = document.createElement("li");
+
+            let verification = "";
+
+            if (course.status === "Completed") {
+                verification = course.manager_verified
+                    ? " (Manager Verified)"
+                    : " (Awaiting Manager Verification)";
+            }
+
+            item.textContent =
+                `${course.course_title} — ` +
+                `${course.status}${verification}`;
+
+            list.appendChild(item);
+        }
+
+        results.append(
+            heading,
+            summary,
+            progress,
+            percentage,
+            courseHeading,
+            list
+        );
+
+        if (data.courses.length === 0) {
+            list.textContent =
+                "No remaining recommended courses for this role.";
+        }
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+ </script>
+</body>
+</html>

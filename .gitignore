@@ -4,3 +4,8 @@ pycache/
 instance/
 .idea/
 .env
+
+.venv/
+__pycache__/
+.env.*
+!.env.example
