@@ -2,9 +2,11 @@ from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
 import uuid
+import json
 from datetime import datetime
 
 db = SQLAlchemy()
+
 
 def create_app():
     app = Flask(__name__)
@@ -22,6 +24,7 @@ def create_app():
         email = db.Column(db.String(120), unique=True, nullable=False)
         password = db.Column(db.String(120), nullable=False)
         role = db.Column(db.String(50), nullable=False, default='employee')
+        skills = db.Column(db.Text, default='[]')
         created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     with app.app_context():
@@ -46,7 +49,8 @@ def create_app():
         new_user = User(first_name=first_name, last_name=last_name, email=email, password=password, role=role)
         db.session.add(new_user)
         db.session.commit()
-        return {"id": new_user.id, "first_name": new_user.first_name, "email": new_user.email, "role": new_user.role}, 201
+        return {"id": new_user.id, "first_name": new_user.first_name, "email": new_user.email, "role": new_user.role,
+                "skills": []}, 201
 
     @app.route('/login', methods=['POST'])
     def login():
@@ -55,8 +59,22 @@ def create_app():
         password = data.get('password')
         user = User.query.filter_by(email=email).first()
         if user and user.password == password:
-            return {"message": f"Welcome back {user.first_name}", "id": user.id, "first_name": user.first_name, "role": user.role}, 200
+            user_skills = json.loads(user.skills) if user.skills else []
+            return {"message": f"Welcome back {user.first_name}", "id": user.id, "first_name": user.first_name,
+                    "role": user.role, "skills": user_skills}, 200
         return {"error": {"message": "Invalid email or password"}}, 401
+
+    @app.route('/profile/skills', methods=['PUT'])
+    def update_skills():
+        data = request.get_json() or {}
+        user_id = data.get('user_id')
+        skills = data.get('skills', [])
+        user = User.query.get(user_id)
+        if not user:
+            return {"error": {"message": "User not found"}}, 404
+        user.skills = json.dumps(skills)
+        db.session.commit()
+        return {"message": "Skills updated successfully", "skills": skills}, 200
 
     @app.route('/skills', methods=['GET'])
     def search_skills():
@@ -75,15 +93,49 @@ def create_app():
     @app.route('/recommendations', methods=['POST'])
     def recommendations():
         data = request.get_json() or {}
-        target_role_id = data.get('target_role_id')
-        if not target_role_id:
-            return {"error": {"message": "Target role ID is required"}}, 400
-        return {
-            "target_role_id": target_role_id,
-            "recommendations": [
+        target_role = data.get('target_role', '').strip().lower()
+        user_skills = [s.lower() for s in (data.get('skills') or [])]
+
+        if not target_role:
+            return {"error": {"message": "Target role is required"}}, 400
+
+        role_database = {
+            "cloud architect": [
                 {"skill": "Advanced Python", "course": "Python for Engineers"},
-                {"skill": "Cloud Architecture", "course": "AWS Certified Solutions Architect"}
+                {"skill": "Cloud Architecture", "course": "AWS Certified Solutions Architect"},
+                {"skill": "Database Management", "course": "Advanced SQLAlchemy and PostgreSQL"}
+            ],
+            "software engineer": [
+                {"skill": "Advanced Python", "course": "Python for Engineers"},
+                {"skill": "Data Structures", "course": "Algorithms and Data Structures in Depth"},
+                {"skill": "Version Control", "course": "Advanced Git and CI/CD Pipelines"}
+            ],
+            "data scientist": [
+                {"skill": "Advanced Python", "course": "Python for Data Science"},
+                {"skill": "Statistics", "course": "Applied Statistical Modeling"},
+                {"skill": "Machine Learning", "course": "Introduction to Machine Learning with Scikit-Learn"}
             ]
+        }
+
+        matched_recs = None
+        for role_key, recs in role_database.items():
+            if role_key in target_role:
+                matched_recs = recs
+                break
+
+        if not matched_recs:
+            matched_recs = [
+                {"skill": "Core Fundamentals", "course": "Foundations of Professional Practice"},
+                {"skill": "Advanced Practice", "course": "Mastering Advanced Role Principles"}
+            ]
+
+        filtered_recs = [rec for rec in matched_recs if rec['skill'].lower() not in user_skills]
+
+        return {
+            "target_role": data.get('target_role'),
+            "user_skills": data.get('skills', []),
+            "recommendations": filtered_recs if filtered_recs else [
+                {"skill": "Proficiency", "course": "Advanced Leadership and Professional Mastery"}]
         }, 200
 
     return app

@@ -46,10 +46,6 @@
             border-radius: 12px;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
             border: 1px solid #e2e8f0;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .card:hover {
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
         }
         h2 {
             font-size: 1.35rem;
@@ -77,7 +73,6 @@
             font-size: 1rem;
             color: #0f172a;
             background-color: #f8fafc;
-            transition: border-color 0.2s ease, background-color 0.2s ease;
         }
         input:focus, select:focus {
             outline: none;
@@ -94,18 +89,13 @@
             font-weight: 600;
             font-size: 1rem;
             cursor: pointer;
-            transition: background-color 0.2s ease, transform 0.1s ease;
         }
         button:hover {
             background-color: #1d4ed8;
         }
-        button:active {
-            transform: scale(0.98);
-        }
         button:disabled {
             background-color: #93c5fd;
             cursor: not-allowed;
-            transform: none;
         }
         .secondary-btn {
             background-color: #475569;
@@ -144,6 +134,31 @@
             display: flex;
             gap: 1rem;
             margin-bottom: 1.5rem;
+        }
+        .badge-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+        .skill-tag {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .skill-tag button {
+            background: none;
+            border: none;
+            color: #0369a1;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0;
         }
         .rec-grid {
             display: grid;
@@ -253,18 +268,23 @@
             </div>
 
             <div class="card">
-                <h2>Skill Search and Inventory</h2>
+                <h2>My Profile Skills</h2>
                 <div class="form-group">
-                    <label for="skill-search">Search Approved Skill Catalog</label>
-                    <input type="text" id="skill-search" placeholder="Type at least 2 characters">
+                    <label for="new-skill-input">Add Skill to Profile</label>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="new-skill-input" placeholder="e.g. Advanced Python">
+                        <button type="button" id="add-skill-btn">Add</button>
+                    </div>
                 </div>
-                <ul id="skill-results"></ul>
+                <div id="skill-tags" class="badge-container"></div>
+                <button type="button" id="save-skills-btn" class="secondary-btn" style="margin-top: 1rem;">Save Profile Skills</button>
+                <div id="profile-status" class="status-msg"></div>
             </div>
 
             <div class="card">
                 <h2>Target Role and Recommendations</h2>
                 <div class="form-group">
-                    <label for="target-role">Target Role ID or Title</label>
+                    <label for="target-role">Target Role Title</label>
                     <input type="text" id="target-role" placeholder="Enter target role (e.g. Cloud Architect)">
                 </div>
                 <button type="button" id="generate-recs-btn">Generate Recommendations</button>
@@ -276,6 +296,7 @@
 
     <script>
         const API_BASE = "http://127.0.0.1:5000";
+        let userSkills = [];
 
         const defaultHeaders = {
             "Accept": "application/json",
@@ -378,6 +399,9 @@
                 localStorage.setItem("currentUserId", data.id);
                 localStorage.setItem("currentUserRole", data.role);
 
+                userSkills = data.skills || [];
+                renderSkillTags();
+
                 authView.classList.add("hidden");
                 dashboardView.classList.remove("hidden");
                 loginForm.reset();
@@ -391,47 +415,70 @@
 
         logoutBtn.addEventListener("click", () => {
             localStorage.clear();
+            userSkills = [];
             dashboardView.classList.add("hidden");
             authView.classList.remove("hidden");
         });
 
-        const skillSearchInput = document.getElementById("skill-search");
-        const skillResults = document.getElementById("skill-results");
-        let searchTimeout = null;
+        const newSkillInput = document.getElementById("new-skill-input");
+        const addSkillBtn = document.getElementById("add-skill-btn");
+        const skillTagsContainer = document.getElementById("skill-tags");
+        const saveSkillsBtn = document.getElementById("save-skills-btn");
+        const profileStatus = document.getElementById("profile-status");
 
-        skillSearchInput.addEventListener("input", () => {
-            clearTimeout(searchTimeout);
-            const query = skillSearchInput.value.trim();
-
-            if (query.length < 2) {
-                skillResults.innerHTML = "";
+        function renderSkillTags() {
+            skillTagsContainer.innerHTML = "";
+            if (userSkills.length === 0) {
+                skillTagsContainer.innerHTML = "<span style=\"color: #64748b; font-size: 0.9rem;\">No skills added to profile yet.</span>";
                 return;
             }
+            userSkills.forEach((skill, index) => {
+                const tag = document.createElement("div");
+                tag.className = "skill-tag";
+                tag.innerHTML = `${skill} <button type="button" onclick="removeSkill(${index})">&times;</button>`;
+                skillTagsContainer.appendChild(tag);
+            });
+        }
 
-            searchTimeout = setTimeout(async () => {
-                skillResults.innerHTML = "<li>Searching skills...</li>";
-                try {
-                    const res = await fetch(`${API_BASE}/skills?query=${encodeURIComponent(query)}&limit=20`, {
-                        headers: { "Accept": "application/json" }
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(getSafeErrorMessage(data, "Skills could not be loaded."));
+        window.removeSkill = function(index) {
+            userSkills.splice(index, 1);
+            renderSkillTags();
+        }
 
-                    const items = Array.isArray(data) ? data : (data.items || []);
-                    skillResults.innerHTML = "";
-                    if (items.length === 0) {
-                        skillResults.innerHTML = "<li>No matching skills found.</li>";
-                        return;
-                    }
-                    items.forEach(skill => {
-                        const li = document.createElement("li");
-                        li.textContent = `${skill.name} ${skill.category ? `(${skill.category})` : ""}`;
-                        skillResults.appendChild(li);
-                    });
-                } catch (err) {
-                    skillResults.innerHTML = `<li class="error">${err.message}</li>`;
-                }
-            }, 250);
+        addSkillBtn.addEventListener("click", () => {
+            const val = newSkillInput.value.trim();
+            if (val && !userSkills.includes(val)) {
+                userSkills.push(val);
+                newSkillInput.value = "";
+                renderSkillTags();
+            }
+        });
+
+        saveSkillsBtn.addEventListener("click", async () => {
+            const userId = localStorage.getItem("currentUserId");
+            if (!userId) return;
+
+            saveSkillsBtn.disabled = true;
+            profileStatus.textContent = "Saving skills...";
+            profileStatus.className = "status-msg";
+
+            try {
+                const res = await fetch(`${API_BASE}/profile/skills`, {
+                    method: "PUT",
+                    headers: defaultHeaders,
+                    body: JSON.stringify({ user_id: userId, skills: userSkills })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(getSafeErrorMessage(data, "Failed to save skills."));
+
+                profileStatus.textContent = "Profile skills saved successfully.";
+                profileStatus.classList.add("success");
+            } catch (err) {
+                profileStatus.textContent = err.message;
+                profileStatus.classList.add("error");
+            } finally {
+                saveSkillsBtn.disabled = false;
+            }
         });
 
         const generateRecsBtn = document.getElementById("generate-recs-btn");
@@ -439,8 +486,8 @@
         const recResults = document.getElementById("rec-results");
 
         generateRecsBtn.addEventListener("click", async () => {
-            const targetRoleId = document.getElementById("target-role").value.trim();
-            if (!targetRoleId) {
+            const targetRole = document.getElementById("target-role").value.trim();
+            if (!targetRole) {
                 recStatus.textContent = "Please enter a valid target role.";
                 recStatus.className = "status-msg error";
                 return;
@@ -455,7 +502,7 @@
                 const res = await fetch(`${API_BASE}/recommendations`, {
                     method: "POST",
                     headers: defaultHeaders,
-                    body: JSON.stringify({ target_role_id: targetRoleId })
+                    body: JSON.stringify({ target_role: targetRole, skills: userSkills })
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(getSafeErrorMessage(data, "Recommendations could not be loaded."));
@@ -467,13 +514,13 @@
 
                 const header = document.createElement("div");
                 header.className = "rec-header";
-                header.textContent = `Recommended Learning Path for ${data.target_role_id}`;
+                header.textContent = `Recommended Learning Path for ${data.target_role} (Filtered by your profile skills)`;
                 container.appendChild(header);
 
                 const recs = data.recommendations || [];
                 if (recs.length === 0) {
                     const emptyMsg = document.createElement("p");
-                    emptyMsg.textContent = "No course recommendations needed for this role.";
+                    emptyMsg.textContent = "No course recommendations needed as your profile covers all skills.";
                     container.appendChild(emptyMsg);
                 } else {
                     recs.forEach(item => {
