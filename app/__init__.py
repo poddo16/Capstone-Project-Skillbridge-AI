@@ -1,35 +1,89 @@
-from flask import Flask
-from flask_cors import CORS
+from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
-from app.models import Base
+from flask_cors import CORS
+import uuid
+from datetime import datetime
 
-db = SQLAlchemy(model_class=Base)
+db = SQLAlchemy()
 
-
-def create_app(test_config=None):
+def create_app():
     app = Flask(__name__)
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///skillbridge.db'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-    if test_config:
-        app.config.update(test_config)
-
     CORS(app)
     db.init_app(app)
 
-    from app.routes.user_routes import user_bp
-    from app.routes.skill_routes import skill_bp
-    from app.routes.recommendation_routes import recommendation_bp
-
-    app.register_blueprint(user_bp)
-    app.register_blueprint(skill_bp)
-    app.register_blueprint(recommendation_bp)
+    class User(db.Model):
+        __tablename__ = 'users'
+        id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+        first_name = db.Column(db.String(80), nullable=False)
+        last_name = db.Column(db.String(80), nullable=False)
+        email = db.Column(db.String(120), unique=True, nullable=False)
+        password = db.Column(db.String(120), nullable=False)
+        role = db.Column(db.String(50), nullable=False, default='employee')
+        created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     with app.app_context():
         db.create_all()
 
     @app.route('/')
     def index():
-        return {'message': 'Welcome to SkillBridge AI API'}
+        return {"message": "Welcome to SkillBridge AI API"}
+
+    @app.route('/register', methods=['POST'])
+    def register():
+        data = request.get_json() or {}
+        first_name = data.get('first_name')
+        last_name = data.get('last_name')
+        email = data.get('email')
+        password = data.get('password')
+        role = data.get('role', 'employee')
+        if not first_name or not last_name or not email or not password:
+            return {"error": {"message": "All fields are required"}}, 400
+        if User.query.filter_by(email=email).first():
+            return {"error": {"message": "Email already registered"}}, 400
+        new_user = User(first_name=first_name, last_name=last_name, email=email, password=password, role=role)
+        db.session.add(new_user)
+        db.session.commit()
+        return {"id": new_user.id, "first_name": new_user.first_name, "email": new_user.email, "role": new_user.role}, 201
+
+    @app.route('/login', methods=['POST'])
+    def login():
+        data = request.get_json() or {}
+        email = data.get('email')
+        password = data.get('password')
+        user = User.query.filter_by(email=email).first()
+        if user and user.password == password:
+            return {"message": f"Welcome back {user.first_name}", "id": user.id, "first_name": user.first_name, "role": user.role}, 200
+        return {"error": {"message": "Invalid email or password"}}, 401
+
+    @app.route('/skills', methods=['GET'])
+    def search_skills():
+        query = request.args.get('query', '')
+        mock_skills = [
+            {"name": "Python", "category": "Programming"},
+            {"name": "Java", "category": "Programming"},
+            {"name": "AWS Cloud", "category": "Cloud Computing"},
+            {"name": "SQLAlchemy", "category": "Database"}
+        ]
+        if query:
+            filtered = [s for s in mock_skills if query.lower() in s['name'].lower()]
+            return filtered, 200
+        return mock_skills, 200
+
+    @app.route('/recommendations', methods=['POST'])
+    def recommendations():
+        data = request.get_json() or {}
+        target_role_id = data.get('target_role_id')
+        if not target_role_id:
+            return {"error": {"message": "Target role ID is required"}}, 400
+        return {
+            "target_role_id": target_role_id,
+            "recommendations": [
+                {"skill": "Advanced Python", "course": "Python for Engineers"},
+                {"skill": "Cloud Architecture", "course": "AWS Certified Solutions Architect"}
+            ]
+        }, 200
 
     return app

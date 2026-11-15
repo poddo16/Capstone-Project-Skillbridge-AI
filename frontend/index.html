@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkillBridge AI</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        body {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            line-height: 1.6;
+        }
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #ffffff;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        header h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-bottom: 0.5rem;
+        }
+        header p {
+            color: #94a3b8;
+            font-size: 1.05rem;
+        }
+        .container {
+            max-width: 900px;
+            margin: 2.5rem auto;
+            padding: 0 1.5rem;
+            display: grid;
+            gap: 2rem;
+        }
+        .card {
+            background: #ffffff;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border: 1px solid #e2e8f0;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+        h2 {
+            font-size: 1.35rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+            color: #0f172a;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 0.75rem;
+        }
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            font-size: 0.925rem;
+            color: #475569;
+        }
+        input, select {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: #0f172a;
+            background-color: #f8fafc;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #2563eb;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+        button {
+            background-color: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+        button:hover {
+            background-color: #1d4ed8;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button:disabled {
+            background-color: #93c5fd;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .secondary-btn {
+            background-color: #475569;
+            margin-top: 1rem;
+        }
+        .secondary-btn:hover {
+            background-color: #334155;
+        }
+        .hidden {
+            display: none;
+        }
+        ul {
+            list-style: none;
+            margin-top: 1rem;
+        }
+        li {
+            padding: 0.875rem 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            background: #f8fafc;
+            font-size: 0.95rem;
+        }
+        .status-msg {
+            margin-top: 1rem;
+            font-size: 0.925rem;
+            font-weight: 500;
+        }
+        .error {
+            color: #dc2626;
+        }
+        .success {
+            color: #16a34a;
+        }
+        .tab-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .rec-grid {
+            display: grid;
+            gap: 1rem;
+            margin-top: 1.25rem;
+        }
+        .rec-header {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 0.25rem;
+        }
+        .rec-item {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #2563eb;
+            border-radius: 8px;
+            padding: 1.15rem 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+        }
+        .rec-course {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .rec-skill-badge {
+            background-color: #dbeafe;
+            color: #1e40af;
+            font-size: 0.825rem;
+            font-weight: 600;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>SkillBridge AI</h1>
+        <p>Employee Skill Gap Analysis and Course Recommendations</p>
+    </header>
+
+    <main class="container">
+        <div id="auth-view">
+            <div class="card">
+                <div class="tab-bar">
+                    <button type="button" id="show-login-tab">Log In</button>
+                    <button type="button" id="show-register-tab" class="secondary-btn" style="margin-top:0;">Create Account</button>
+                </div>
+
+                <div id="login-section">
+                    <h2>Log In</h2>
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label for="login-email">Email</label>
+                            <input type="email" id="login-email" required placeholder="employee@company.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="login-password">Password</label>
+                            <input type="password" id="login-password" required placeholder="password">
+                        </div>
+                        <button type="submit" id="login-btn">Log In</button>
+                    </form>
+                    <div id="login-status" class="status-msg"></div>
+                </div>
+
+                <div id="register-section" class="hidden">
+                    <h2>Create Account</h2>
+                    <form id="register-form">
+                        <div class="form-group">
+                            <label for="reg-firstname">First Name</label>
+                            <input type="text" id="reg-firstname" required placeholder="First name">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-lastname">Last Name</label>
+                            <input type="text" id="reg-lastname" required placeholder="Last name">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-email">Email (Login)</label>
+                            <input type="email" id="reg-email" required placeholder="employee@company.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-password">Password</label>
+                            <input type="password" id="reg-password" required placeholder="password">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-role">Role</label>
+                            <select id="reg-role">
+                                <option value="employee">Employee</option>
+                                <option value="manager">Manager</option>
+                            </select>
+                        </div>
+                        <button type="submit" id="register-btn">Register</button>
+                    </form>
+                    <div id="register-status" class="status-msg"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dashboard-view" class="hidden">
+            <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 id="welcome-msg" style="border:none; margin:0; padding:0;">Welcome back</h2>
+                <button type="button" id="logout-btn" class="secondary-btn" style="margin-top:0;">Log Out</button>
+            </div>
+
+            <div class="card">
+                <h2>Skill Search and Inventory</h2>
+                <div class="form-group">
+                    <label for="skill-search">Search Approved Skill Catalog</label>
+                    <input type="text" id="skill-search" placeholder="Type at least 2 characters">
+                </div>
+                <ul id="skill-results"></ul>
+            </div>
+
+            <div class="card">
+                <h2>Target Role and Recommendations</h2>
+                <div class="form-group">
+                    <label for="target-role">Target Role ID or Title</label>
+                    <input type="text" id="target-role" placeholder="Enter target role (e.g. Cloud Architect)">
+                </div>
+                <button type="button" id="generate-recs-btn">Generate Recommendations</button>
+                <div id="rec-status" class="status-msg"></div>
+                <div id="rec-results"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:5000";
+
+        const defaultHeaders = {
+            "Accept": "application/json",
+            "Content-Type": "application/json"
+        };
+
+        function getSafeErrorMessage(data, fallback) {
+            if (data && data.error && data.error.message) {
+                return data.error.message;
+            }
+            if (data && data.message) {
+                return data.message;
+            }
+            return fallback;
+        }
+
+        const showLoginTab = document.getElementById("show-login-tab");
+        const showRegisterTab = document.getElementById("show-register-tab");
+        const loginSection = document.getElementById("login-section");
+        const registerSection = document.getElementById("register-section");
+
+        showLoginTab.addEventListener("click", () => {
+            loginSection.classList.remove("hidden");
+            registerSection.classList.add("hidden");
+            showLoginTab.classList.remove("secondary-btn");
+            showRegisterTab.classList.add("secondary-btn");
+        });
+
+        showRegisterTab.addEventListener("click", () => {
+            registerSection.classList.remove("hidden");
+            loginSection.classList.add("hidden");
+            showRegisterTab.classList.remove("secondary-btn");
+            showLoginTab.classList.add("secondary-btn");
+        });
+
+        const authView = document.getElementById("auth-view");
+        const dashboardView = document.getElementById("dashboard-view");
+        const welcomeMsg = document.getElementById("welcome-msg");
+        const logoutBtn = document.getElementById("logout-btn");
+
+        const registerForm = document.getElementById("register-form");
+        const registerBtn = document.getElementById("register-btn");
+        const registerStatus = document.getElementById("register-status");
+
+        registerForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            registerBtn.disabled = true;
+            registerStatus.textContent = "Creating account...";
+            registerStatus.className = "status-msg";
+
+            const firstName = document.getElementById("reg-firstname").value.trim();
+            const lastName = document.getElementById("reg-lastname").value.trim();
+            const email = document.getElementById("reg-email").value.trim();
+            const password = document.getElementById("reg-password").value;
+            const role = document.getElementById("reg-role").value;
+
+            try {
+                const res = await fetch(`${API_BASE}/register`, {
+                    method: "POST",
+                    headers: defaultHeaders,
+                    body: JSON.stringify({ first_name: firstName, last_name: lastName, email, password, role })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(getSafeErrorMessage(data, "Account creation failed."));
+
+                registerStatus.textContent = `Account created successfully for ${data.first_name}`;
+                registerStatus.classList.add("success");
+                registerForm.reset();
+            } catch (err) {
+                registerStatus.textContent = err.message;
+                registerStatus.classList.add("error");
+            } finally {
+                registerBtn.disabled = false;
+            }
+        });
+
+        const loginForm = document.getElementById("login-form");
+        const loginBtn = document.getElementById("login-btn");
+        const loginStatus = document.getElementById("login-status");
+
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            loginBtn.disabled = true;
+            loginStatus.textContent = "Logging in...";
+            loginStatus.className = "status-msg";
+
+            const email = document.getElementById("login-email").value.trim();
+            const password = document.getElementById("login-password").value;
+
+            try {
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: "POST",
+                    headers: defaultHeaders,
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(getSafeErrorMessage(data, "Login failed"));
+
+                welcomeMsg.textContent = data.message;
+                localStorage.setItem("currentUserId", data.id);
+                localStorage.setItem("currentUserRole", data.role);
+
+                authView.classList.add("hidden");
+                dashboardView.classList.remove("hidden");
+                loginForm.reset();
+            } catch (err) {
+                loginStatus.textContent = err.message;
+                loginStatus.classList.add("error");
+            } finally {
+                loginBtn.disabled = false;
+            }
+        });
+
+        logoutBtn.addEventListener("click", () => {
+            localStorage.clear();
+            dashboardView.classList.add("hidden");
+            authView.classList.remove("hidden");
+        });
+
+        const skillSearchInput = document.getElementById("skill-search");
+        const skillResults = document.getElementById("skill-results");
+        let searchTimeout = null;
+
+        skillSearchInput.addEventListener("input", () => {
+            clearTimeout(searchTimeout);
+            const query = skillSearchInput.value.trim();
+
+            if (query.length < 2) {
+                skillResults.innerHTML = "";
+                return;
+            }
+
+            searchTimeout = setTimeout(async () => {
+                skillResults.innerHTML = "<li>Searching skills...</li>";
+                try {
+                    const res = await fetch(`${API_BASE}/skills?query=${encodeURIComponent(query)}&limit=20`, {
+                        headers: { "Accept": "application/json" }
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(getSafeErrorMessage(data, "Skills could not be loaded."));
+
+                    const items = Array.isArray(data) ? data : (data.items || []);
+                    skillResults.innerHTML = "";
+                    if (items.length === 0) {
+                        skillResults.innerHTML = "<li>No matching skills found.</li>";
+                        return;
+                    }
+                    items.forEach(skill => {
+                        const li = document.createElement("li");
+                        li.textContent = `${skill.name} ${skill.category ? `(${skill.category})` : ""}`;
+                        skillResults.appendChild(li);
+                    });
+                } catch (err) {
+                    skillResults.innerHTML = `<li class="error">${err.message}</li>`;
+                }
+            }, 250);
+        });
+
+        const generateRecsBtn = document.getElementById("generate-recs-btn");
+        const recStatus = document.getElementById("rec-status");
+        const recResults = document.getElementById("rec-results");
+
+        generateRecsBtn.addEventListener("click", async () => {
+            const targetRoleId = document.getElementById("target-role").value.trim();
+            if (!targetRoleId) {
+                recStatus.textContent = "Please enter a valid target role.";
+                recStatus.className = "status-msg error";
+                return;
+            }
+
+            generateRecsBtn.disabled = true;
+            recStatus.textContent = "Requesting recommendations...";
+            recStatus.className = "status-msg";
+            recResults.innerHTML = "";
+
+            try {
+                const res = await fetch(`${API_BASE}/recommendations`, {
+                    method: "POST",
+                    headers: defaultHeaders,
+                    body: JSON.stringify({ target_role_id: targetRoleId })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(getSafeErrorMessage(data, "Recommendations could not be loaded."));
+
+                recStatus.textContent = "";
+
+                const container = document.createElement("div");
+                container.className = "rec-grid";
+
+                const header = document.createElement("div");
+                header.className = "rec-header";
+                header.textContent = `Recommended Learning Path for ${data.target_role_id}`;
+                container.appendChild(header);
+
+                const recs = data.recommendations || [];
+                if (recs.length === 0) {
+                    const emptyMsg = document.createElement("p");
+                    emptyMsg.textContent = "No course recommendations needed for this role.";
+                    container.appendChild(emptyMsg);
+                } else {
+                    recs.forEach(item => {
+                        const card = document.createElement("div");
+                        card.className = "rec-item";
+
+                        const courseTitle = document.createElement("div");
+                        courseTitle.className = "rec-course";
+                        courseTitle.textContent = item.course;
+
+                        const skillBadge = document.createElement("span");
+                        skillBadge.className = "rec-skill-badge";
+                        skillBadge.textContent = `Skill Gap: ${item.skill}`;
+
+                        card.appendChild(courseTitle);
+                        card.appendChild(skillBadge);
+                        container.appendChild(card);
+                    });
+                }
+
+                recResults.appendChild(container);
+            } catch (err) {
+                recStatus.textContent = err.message;
+                recStatus.className = "status-msg error";
+            } finally {
+                generateRecsBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
