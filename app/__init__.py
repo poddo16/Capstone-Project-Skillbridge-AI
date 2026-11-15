@@ -8,16 +8,20 @@ from datetime import datetime
 db = SQLAlchemy()
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///skillbridge.db'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+    if test_config is not None:
+        app.config.update(test_config)
 
     CORS(app)
     db.init_app(app)
 
     class User(db.Model):
         __tablename__ = 'users'
+        __table_args__ = {'extend_existing': True}
         id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
         first_name = db.Column(db.String(80), nullable=False)
         last_name = db.Column(db.String(80), nullable=False)
@@ -33,6 +37,20 @@ def create_app():
     @app.route('/')
     def index():
         return {"message": "Welcome to SkillBridge AI API"}
+
+    @app.route('/users', methods=['GET'])
+    def get_users():
+        users = User.query.all()
+        return [
+            {
+                "id": u.id,
+                "first_name": u.first_name,
+                "last_name": u.last_name,
+                "email": u.email,
+                "role": u.role,
+                "skills": json.loads(u.skills) if u.skills else []
+            } for u in users
+        ], 200
 
     @app.route('/register', methods=['POST'])
     def register():
@@ -139,3 +157,8 @@ def create_app():
         }, 200
 
     return app
+
+
+if __name__ == '__main__':
+    app = create_app()
+    app.run(debug=True)

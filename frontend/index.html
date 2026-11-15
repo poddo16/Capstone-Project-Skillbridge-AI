@@ -267,7 +267,8 @@
                 <button type="button" id="logout-btn" class="secondary-btn" style="margin-top:0;">Log Out</button>
             </div>
 
-            <div class="card">
+            <!-- Employee Skill Manager Section -->
+            <div id="employee-skills-card" class="card">
                 <h2>My Profile Skills</h2>
                 <div class="form-group">
                     <label for="new-skill-input">Add Skill to Profile</label>
@@ -279,6 +280,18 @@
                 <div id="skill-tags" class="badge-container"></div>
                 <button type="button" id="save-skills-btn" class="secondary-btn" style="margin-top: 1rem;">Save Profile Skills</button>
                 <div id="profile-status" class="status-msg"></div>
+            </div>
+
+            <!-- Manager View Section -->
+            <div id="manager-view-card" class="card hidden">
+                <h2>Manager Dashboard: View Employee Skills</h2>
+                <div class="form-group">
+                    <label for="employee-select">Select Employee</label>
+                    <select id="employee-select">
+                        <option value="">-- Select an employee --</option>
+                    </select>
+                </div>
+                <div id="employee-skills-display" class="badge-container"></div>
             </div>
 
             <div class="card">
@@ -297,6 +310,7 @@
     <script>
         const API_BASE = "http://127.0.0.1:5000";
         let userSkills = [];
+        let allUsersData = [];
 
         const defaultHeaders = {
             "Accept": "application/json",
@@ -336,6 +350,10 @@
         const dashboardView = document.getElementById("dashboard-view");
         const welcomeMsg = document.getElementById("welcome-msg");
         const logoutBtn = document.getElementById("logout-btn");
+        const employeeSkillsCard = document.getElementById("employee-skills-card");
+        const managerViewCard = document.getElementById("manager-view-card");
+        const employeeSelect = document.getElementById("employee-select");
+        const employeeSkillsDisplay = document.getElementById("employee-skills-display");
 
         const registerForm = document.getElementById("register-form");
         const registerBtn = document.getElementById("register-btn");
@@ -402,6 +420,15 @@
                 userSkills = data.skills || [];
                 renderSkillTags();
 
+                if (data.role === "manager") {
+                    employeeSkillsCard.classList.add("hidden");
+                    managerViewCard.classList.remove("hidden");
+                    loadEmployeesForManager();
+                } else {
+                    employeeSkillsCard.classList.remove("hidden");
+                    managerViewCard.classList.add("hidden");
+                }
+
                 authView.classList.add("hidden");
                 dashboardView.classList.remove("hidden");
                 loginForm.reset();
@@ -413,9 +440,54 @@
             }
         });
 
+        async function loadEmployeesForManager() {
+            try {
+                const res = await fetch(`${API_BASE}/users`, {
+                    headers: { "Accept": "application/json" }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error("Could not load users.");
+
+                allUsersData = Array.isArray(data) ? data : [];
+                employeeSelect.innerHTML = '<option value="">-- Select an employee --</option>';
+
+                allUsersData.forEach(u => {
+                    if (u.role === "employee") {
+                        const opt = document.createElement("option");
+                        opt.value = u.id;
+                        opt.textContent = `${u.first_name} ${u.last_name} (${u.email})`;
+                        employeeSelect.appendChild(opt);
+                    }
+                });
+            } catch (err) {
+                employeeSelect.innerHTML = '<option value="">Error loading employees</option>';
+            }
+        }
+
+        employeeSelect.addEventListener("change", () => {
+            const selectedId = employeeSelect.value;
+            employeeSkillsDisplay.innerHTML = "";
+            if (!selectedId) return;
+
+            const foundUser = allUsersData.find(u => u.id === selectedId);
+            if (!foundUser || !foundUser.skills || foundUser.skills.length === 0) {
+                employeeSkillsDisplay.innerHTML = '<span style="color: #64748b; font-size: 0.9rem;">No skills registered for this employee.</span>';
+                return;
+            }
+
+            foundUser.skills.forEach(skill => {
+                const tag = document.createElement("div");
+                tag.className = "skill-tag";
+                tag.style.cursor = "default";
+                tag.textContent = skill;
+                employeeSkillsDisplay.appendChild(tag);
+            });
+        });
+
         logoutBtn.addEventListener("click", () => {
             localStorage.clear();
             userSkills = [];
+            allUsersData = [];
             dashboardView.classList.add("hidden");
             authView.classList.remove("hidden");
         });
@@ -429,7 +501,7 @@
         function renderSkillTags() {
             skillTagsContainer.innerHTML = "";
             if (userSkills.length === 0) {
-                skillTagsContainer.innerHTML = "<span style=\"color: #64748b; font-size: 0.9rem;\">No skills added to profile yet.</span>";
+                skillTagsContainer.innerHTML = '<span style="color: #64748b; font-size: 0.9rem;">No skills added to profile yet.</span>';
                 return;
             }
             userSkills.forEach((skill, index) => {
