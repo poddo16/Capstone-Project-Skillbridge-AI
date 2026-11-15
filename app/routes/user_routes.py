@@ -1,12 +1,12 @@
 from flask import Blueprint, request, jsonify
 from app import db
-from app.models import User, EmployeeProfile
+from app.models import User
 
 user_bp = Blueprint('user_bp', __name__)
 
 @user_bp.route('/users', methods=['GET'])
 def get_users():
-    users = User.query.all()
+    users = db.session.execute(db.select(User)).scalars().all()
     return jsonify([{'id': str(u.id), 'email': u.email, 'role': u.role} for u in users])
 
 @user_bp.route('/users', methods=['POST'])
