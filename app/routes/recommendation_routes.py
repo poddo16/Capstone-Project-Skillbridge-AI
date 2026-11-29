@@ -1,31 +1,25 @@
-from flask import Blueprint, request, jsonify
-from app.models import User, Skill, EmployeeSkill
+"""AI-assisted career skill-gap recommendation endpoint."""
+from flask import Blueprint, jsonify, request
 
-recommendation_bp = Blueprint('recommendation_bp', __name__)
+from app.recommendation_engine import recommend
+
+recommendation_bp = Blueprint("recommendation_bp", __name__)
 
 
-@recommendation_bp.route('/recommendations/<user_id>', methods=['GET'])
-def get_recommendations(user_id):
-    # Fetch user's current skills
-    user_skills = EmployeeSkill.query.filter_by(user_id=user_id).all()
-    user_skill_ids = {es.skill_id for es in user_skills}
+@recommendation_bp.post("/recommendations")
+def get_recommendations():
+    data = request.get_json(silent=True) or {}
+    target_role = data.get("target_role")
+    skills = data.get("skills", [])
+    if not isinstance(target_role, str) or not target_role.strip() or len(target_role) > 120:
+        return jsonify({"error": {"message": "Target role is required (120 characters maximum)."}}), 400
+    if not isinstance(skills, list) or any(not isinstance(skill, str) for skill in skills):
+        return jsonify({"error": {"message": "Skills must be a list of names."}}), 400
 
-    # Find all available skills in the system
-    all_skills = Skill.query.all()
-
-    # Identify missing skills as recommendations for career growth
-    recommended_skills = [
-        {
-            'id': str(s.id),
-            'name': s.name,
-            'category': s.category,
-            'description': s.description
-        }
-        for s in all_skills if s.id not in user_skill_ids
-    ]
-
+    result = recommend(target_role.strip(), skills)
     return jsonify({
-        'user_id': user_id,
-        'current_skill_count': len(user_skill_ids),
-        'recommended_skills': recommended_skills
-    }), 200
+        "target_role": target_role.strip(),
+        "matched_role": result["matched_role"],
+        "confidence": result["confidence"],
+        "recommendations": result["recommendations"],
+    })

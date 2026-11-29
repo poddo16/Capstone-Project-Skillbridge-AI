@@ -249,9 +249,8 @@
                         </div>
                         <div class="form-group">
                             <label for="reg-role">Role</label>
-                            <select id="reg-role">
+                            <select id="reg-role" disabled>
                                 <option value="employee">Employee</option>
-                                <option value="manager">Manager</option>
                             </select>
                         </div>
                         <button type="submit" id="register-btn">Register</button>
@@ -308,7 +307,7 @@
     </main>
 
     <script>
-        const API_BASE = "http://127.0.0.1:5000";
+        const API_BASE = window.location.origin;
         let userSkills = [];
         let allUsersData = [];
 
@@ -374,6 +373,7 @@
             try {
                 const res = await fetch(`${API_BASE}/register`, {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: defaultHeaders,
                     body: JSON.stringify({ first_name: firstName, last_name: lastName, email, password, role })
                 });
@@ -407,6 +407,7 @@
             try {
                 const res = await fetch(`${API_BASE}/login`, {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: defaultHeaders,
                     body: JSON.stringify({ email, password })
                 });
@@ -443,6 +444,7 @@
         async function loadEmployeesForManager() {
             try {
                 const res = await fetch(`${API_BASE}/users`, {
+                    credentials: "same-origin",
                     headers: { "Accept": "application/json" }
                 });
                 const data = await res.json();
@@ -484,7 +486,8 @@
             });
         });
 
-        logoutBtn.addEventListener("click", () => {
+        logoutBtn.addEventListener("click", async () => {
+            await fetch(`${API_BASE}/logout`, { method: "POST", credentials: "same-origin" });
             localStorage.clear();
             userSkills = [];
             allUsersData = [];
@@ -537,6 +540,7 @@
             try {
                 const res = await fetch(`${API_BASE}/profile/skills`, {
                     method: "PUT",
+                    credentials: "same-origin",
                     headers: defaultHeaders,
                     body: JSON.stringify({ user_id: userId, skills: userSkills })
                 });
@@ -573,6 +577,7 @@
             try {
                 const res = await fetch(`${API_BASE}/recommendations`, {
                     method: "POST",
+                    credentials: "same-origin",
                     headers: defaultHeaders,
                     body: JSON.stringify({ target_role: targetRole, skills: userSkills })
                 });
