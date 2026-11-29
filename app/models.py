@@ -1,56 +1,61 @@
-"""Database models for users and the approved skills catalog."""
 from datetime import datetime, timezone
-import json
 import uuid
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.orm import DeclarativeBase, relationship
+from sqlalchemy.dialects.sqlite import CHAR
 
-from werkzeug.security import check_password_hash, generate_password_hash
+class Base(DeclarativeBase):
+    pass
 
-from app.extensions import db
-
-
-def new_id():
-    return str(uuid.uuid4())
-
+db = SQLAlchemy(model_class=Base)
 
 class User(db.Model):
-    __tablename__ = "users"
+    __tablename__ = 'users'
 
-    id = db.Column(db.String(36), primary_key=True, default=new_id)
-    first_name = db.Column(db.String(80), nullable=False)
-    last_name = db.Column(db.String(80), nullable=False)
-    email = db.Column(db.String(254), unique=True, nullable=False, index=True)
+    id = db.Column(CHAR(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.String(50), nullable=False, default="employee")
-    skills_json = db.Column(db.Text, nullable=False, default="[]")
-    created_at = db.Column(
-        db.DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-    )
+    role = db.Column(db.String(50), default='employee', nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
-    @property
-    def skills(self):
-        try:
-            values = json.loads(self.skills_json or "[]")
-        except (TypeError, json.JSONDecodeError):
-            return []
-        return values if isinstance(values, list) else []
+    # Explicitly define foreign_keys to resolve the AmbiguousForeignKeysError
+    profile = relationship('EmployeeProfile', back_populates='user', foreign_keys='EmployeeProfile.user_id', uselist=False, cascade='all, delete-orphan')
 
-    @skills.setter
-    def skills(self, values):
-        self.skills_json = json.dumps(values)
 
-    def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+class EmployeeProfile(db.Model):
+    __tablename__ = 'employee_profiles'
 
-    def check_password(self, password):
-        return check_password_hash(self.password_hash, password)
+    id = db.Column(CHAR(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = db.Column(CHAR(36), db.ForeignKey('users.id'), nullable=False, unique=True)
+    manager_id = db.Column(CHAR(36), db.ForeignKey('users.id'), nullable=True)
+    first_name = db.Column(db.String(80), nullable=True)
+    last_name = db.Column(db.String(80), nullable=True)
+    department = db.Column(db.String(100), nullable=True)
+
+    user = relationship('User', back_populates='profile', foreign_keys=[user_id])
+    manager = relationship('User', foreign_keys=[manager_id])
+    skills = relationship('EmployeeSkill', back_populates='employee', cascade='all, delete-orphan')
 
 
 class Skill(db.Model):
-    __tablename__ = "skills"
+    __tablename__ = 'skills'
 
-    id = db.Column(db.String(36), primary_key=True, default=new_id)
-    name = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    id = db.Column(CHAR(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name = db.Column(db.String(100), unique=True, nullable=False)
     category = db.Column(db.String(80), nullable=True)
     description = db.Column(db.Text, nullable=True)
+
+    employee_skills = relationship('EmployeeSkill', back_populates='skill', cascade='all, delete-orphan')
+
+
+class EmployeeSkill(db.Model):
+    __tablename__ = 'employee_skills'
+
+    id = db.Column(CHAR(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    employee_id = db.Column(CHAR(36), db.ForeignKey('employee_profiles.id'), nullable=False)
+    skill_id = db.Column(CHAR(36), db.ForeignKey('skills.id'), nullable=False)
+    proficiency_level = db.Column(db.Integer, default=1, nullable=False) # e.g., 1-5 scale
+    verified = db.Column(db.Boolean, default=False, nullable=False)
+
+    employee = relationship('EmployeeProfile', back_populates='skills')
+    skill = relationship('Skill', back_populates='employee_skills')
