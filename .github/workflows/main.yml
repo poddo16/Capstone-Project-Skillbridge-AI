@@ -1,17 +1,13 @@
-name: SkillBridge AI CI
+name: SkillBridge CI
 
 on:
   push:
-    branches:
-      - main
-      - feature/skillbridge-implementation
+    branches: [main]
   pull_request:
-    branches:
-      - main
-  workflow_dispatch:
+    branches: [main]
 
 jobs:
-  build-and-check:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -21,16 +17,15 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
+          pip install -r requirements.txt pytest pytest-cov
 
-      - name: Check Python syntax
-        run: |
-          python -m compileall -q app
-          
+      - name: Compile app package
+        run: python -m compileall app
+
+      - name: Run pytest with coverage
+        run: pytest -v --cov=app --cov-report=term-missing

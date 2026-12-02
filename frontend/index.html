@@ -267,7 +267,6 @@
                 <button type="button" id="logout-btn" class="secondary-btn" style="margin-top:0;">Log Out</button>
             </div>
 
-            <!-- Employee Skill Manager Section -->
             <div id="employee-skills-card" class="card">
                 <h2>My Profile Skills</h2>
                 <div class="form-group">
@@ -282,7 +281,6 @@
                 <div id="profile-status" class="status-msg"></div>
             </div>
 
-            <!-- Manager View Section -->
             <div id="manager-view-card" class="card hidden">
                 <h2>Manager Dashboard: View Employee Skills</h2>
                 <div class="form-group">
@@ -320,6 +318,9 @@
         function getSafeErrorMessage(data, fallback) {
             if (data && data.error && data.error.message) {
                 return data.error.message;
+            }
+            if (data && typeof data.error === "string") {
+                return data.error;
             }
             if (data && data.message) {
                 return data.message;
@@ -367,6 +368,7 @@
 
             const firstName = document.getElementById("reg-firstname").value.trim();
             const lastName = document.getElementById("reg-lastname").value.trim();
+            const fullName = `${firstName} ${lastName}`.trim();
             const email = document.getElementById("reg-email").value.trim();
             const password = document.getElementById("reg-password").value;
             const role = document.getElementById("reg-role").value;
@@ -375,12 +377,19 @@
                 const res = await fetch(`${API_BASE}/register`, {
                     method: "POST",
                     headers: defaultHeaders,
-                    body: JSON.stringify({ first_name: firstName, last_name: lastName, email, password, role })
+                    body: JSON.stringify({
+                        first_name: firstName,
+                        last_name: lastName,
+                        full_name: fullName,
+                        email,
+                        password,
+                        role
+                    })
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(getSafeErrorMessage(data, "Account creation failed."));
 
-                registerStatus.textContent = `Account created successfully for ${data.first_name}`;
+                registerStatus.textContent = `Account created successfully for ${data.first_name || fullName || data.email}`;
                 registerStatus.classList.add("success");
                 registerForm.reset();
             } catch (err) {
@@ -390,6 +399,34 @@
                 registerBtn.disabled = false;
             }
         });
+
+        async function hydrateSkillsFromServer({ userId, profileId, email, fallbackSkills }) {
+            const params = new URLSearchParams();
+            if (profileId != null && String(profileId) !== "") params.set("profile_id", String(profileId));
+            if (userId != null && String(userId) !== "") params.set("user_id", String(userId));
+            if (email) params.set("email", String(email));
+
+            try {
+                const query = params.toString();
+                const url = query ? `${API_BASE}/profile/skills?${query}` : `${API_BASE}/profile/skills`;
+                const res = await fetch(url, {
+                    method: "GET",
+                    headers: { "Accept": "application/json" }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const loaded = data.saved_skills || data.skills || [];
+                    userSkills = Array.isArray(loaded) ? loaded : [];
+                    renderSkillTags();
+                    return;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+
+            userSkills = Array.isArray(fallbackSkills) ? fallbackSkills : [];
+            renderSkillTags();
+        }
 
         const loginForm = document.getElementById("login-form");
         const loginBtn = document.getElementById("login-btn");
@@ -413,17 +450,32 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(getSafeErrorMessage(data, "Login failed"));
 
-                welcomeMsg.textContent = data.message;
-                localStorage.setItem("currentUserId", data.id);
-                localStorage.setItem("currentUserRole", data.role);
+                const userId = data.user_id ?? data.id ?? "";
+                const profileId = data.profile_id ?? data.employee_id ?? "";
+                const role = data.role || "employee";
 
-                userSkills = data.skills || [];
-                renderSkillTags();
+                recResults.innerHTML = "";
+                recStatus.textContent = "";
+                recStatus.className = "status-msg";
+                document.getElementById("target-role").value = "";
 
-                if (data.role === "manager") {
+                welcomeMsg.textContent = data.message || `Welcome back, ${email}`;
+                localStorage.setItem("currentUserId", String(userId));
+                localStorage.setItem("currentProfileId", String(profileId));
+                localStorage.setItem("currentUserEmail", email);
+                localStorage.setItem("currentUserRole", role);
+
+                await hydrateSkillsFromServer({
+                    userId,
+                    profileId,
+                    email,
+                    fallbackSkills: data.saved_skills || data.skills || []
+                });
+
+                if (role === "manager") {
                     employeeSkillsCard.classList.add("hidden");
                     managerViewCard.classList.remove("hidden");
-                    loadEmployeesForManager();
+                    await loadEmployeesForManager();
                 } else {
                     employeeSkillsCard.classList.remove("hidden");
                     managerViewCard.classList.add("hidden");
@@ -432,6 +484,8 @@
                 authView.classList.add("hidden");
                 dashboardView.classList.remove("hidden");
                 loginForm.reset();
+                loginStatus.textContent = "";
+                loginStatus.className = "status-msg";
             } catch (err) {
                 loginStatus.textContent = err.message;
                 loginStatus.classList.add("error");
@@ -441,41 +495,75 @@
         });
 
         async function loadEmployeesForManager() {
+            employeeSelect.innerHTML = '<option value="">Loading employees...</option>';
             try {
-                const res = await fetch(`${API_BASE}/users`, {
+                let res = await fetch(`${API_BASE}/api/users`, {
                     headers: { "Accept": "application/json" }
                 });
+                if (!res.ok) {
+                    res = await fetch(`${API_BASE}/users`, {
+                        headers: { "Accept": "application/json" }
+                    });
+                }
                 const data = await res.json();
-                if (!res.ok) throw new Error("Could not load users.");
+                if (!res.ok) {
+                    throw new Error(getSafeErrorMessage(data, "Could not load users."));
+                }
 
                 allUsersData = Array.isArray(data) ? data : [];
                 employeeSelect.innerHTML = '<option value="">-- Select an employee --</option>';
 
-                allUsersData.forEach(u => {
-                    if (u.role === "employee") {
-                        const opt = document.createElement("option");
-                        opt.value = u.id;
-                        opt.textContent = `${u.first_name} ${u.last_name} (${u.email})`;
-                        employeeSelect.appendChild(opt);
-                    }
+                const employees = allUsersData.filter(u => (u.role || "").toLowerCase() === "employee");
+                if (employees.length === 0) {
+                    employeeSelect.innerHTML = '<option value="">No employees found</option>';
+                    return;
+                }
+
+                employees.forEach(u => {
+                    const opt = document.createElement("option");
+                    opt.value = String(u.user_id ?? u.id);
+                    const displayName = (u.first_name || u.last_name)
+                        ? `${u.first_name || ""} ${u.last_name || ""}`.trim()
+                        : (u.full_name || u.email);
+                    opt.textContent = `${displayName} (${u.email})`;
+                    employeeSelect.appendChild(opt);
                 });
             } catch (err) {
-                employeeSelect.innerHTML = '<option value="">Error loading employees</option>';
+                console.error(err);
+                employeeSelect.innerHTML = `<option value="">Error loading employees: ${err.message}</option>`;
             }
         }
 
-        employeeSelect.addEventListener("change", () => {
+        employeeSelect.addEventListener("change", async () => {
             const selectedId = employeeSelect.value;
             employeeSkillsDisplay.innerHTML = "";
             if (!selectedId) return;
 
-            const foundUser = allUsersData.find(u => u.id === selectedId);
-            if (!foundUser || !foundUser.skills || foundUser.skills.length === 0) {
+            const foundUser = allUsersData.find(u => String(u.user_id ?? u.id) === String(selectedId));
+            let skills = Array.isArray(foundUser?.skills) ? foundUser.skills : [];
+
+            if (skills.length === 0 && foundUser) {
+                try {
+                    const params = new URLSearchParams({ user_id: String(foundUser.user_id ?? foundUser.id) });
+                    if (foundUser.profile_id != null) params.set("profile_id", String(foundUser.profile_id));
+                    const res = await fetch(`${API_BASE}/profile/skills?${params.toString()}`, {
+                        headers: { "Accept": "application/json" }
+                    });
+                    if (res.ok) {
+                        const skillData = await res.json();
+                        skills = skillData.saved_skills || skillData.skills || [];
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+
+            if (!skills || skills.length === 0) {
                 employeeSkillsDisplay.innerHTML = '<span style="color: #64748b; font-size: 0.9rem;">No skills registered for this employee.</span>';
                 return;
             }
 
-            foundUser.skills.forEach(skill => {
+            skills.forEach(skill => {
                 const tag = document.createElement("div");
                 tag.className = "skill-tag";
                 tag.style.cursor = "default";
@@ -484,12 +572,28 @@
             });
         });
 
-        logoutBtn.addEventListener("click", () => {
+        logoutBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             localStorage.clear();
             userSkills = [];
             allUsersData = [];
+            employeeSkillsDisplay.innerHTML = "";
+            recResults.innerHTML = "";
+            recStatus.textContent = "";
+            recStatus.className = "status-msg";
+            profileStatus.textContent = "";
+            profileStatus.className = "status-msg";
+            document.getElementById("target-role").value = "";
+            renderSkillTags();
             dashboardView.classList.add("hidden");
             authView.classList.remove("hidden");
+            loginSection.classList.remove("hidden");
+            registerSection.classList.add("hidden");
+            showLoginTab.classList.remove("secondary-btn");
+            showRegisterTab.classList.add("secondary-btn");
+            loginStatus.textContent = "Logged out successfully.";
+            loginStatus.className = "status-msg success";
         });
 
         const newSkillInput = document.getElementById("new-skill-input");
@@ -519,7 +623,7 @@
 
         addSkillBtn.addEventListener("click", () => {
             const val = newSkillInput.value.trim();
-            if (val && !userSkills.includes(val)) {
+            if (val && !userSkills.some(s => String(s).toLowerCase() === val.toLowerCase())) {
                 userSkills.push(val);
                 newSkillInput.value = "";
                 renderSkillTags();
@@ -528,20 +632,33 @@
 
         saveSkillsBtn.addEventListener("click", async () => {
             const userId = localStorage.getItem("currentUserId");
-            if (!userId) return;
+            const profileId = localStorage.getItem("currentProfileId");
+            const email = localStorage.getItem("currentUserEmail");
 
             saveSkillsBtn.disabled = true;
             profileStatus.textContent = "Saving skills...";
             profileStatus.className = "status-msg";
 
             try {
+                const payload = {
+                    skills: userSkills,
+                    replace: true
+                };
+                if (userId) payload.user_id = Number(userId) || userId;
+                if (profileId) payload.profile_id = Number(profileId) || profileId;
+                if (email) payload.email = email;
+
                 const res = await fetch(`${API_BASE}/profile/skills`, {
                     method: "PUT",
                     headers: defaultHeaders,
-                    body: JSON.stringify({ user_id: userId, skills: userSkills })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(getSafeErrorMessage(data, "Failed to save skills."));
+
+                const saved = data.saved_skills || data.skills || userSkills;
+                userSkills = Array.isArray(saved) ? saved : userSkills;
+                renderSkillTags();
 
                 profileStatus.textContent = "Profile skills saved successfully.";
                 profileStatus.classList.add("success");
@@ -565,16 +682,29 @@
                 return;
             }
 
+            const userId = localStorage.getItem("currentUserId");
+            const profileId = localStorage.getItem("currentProfileId");
+            const email = localStorage.getItem("currentUserEmail");
+
             generateRecsBtn.disabled = true;
             recStatus.textContent = "Requesting recommendations...";
             recStatus.className = "status-msg";
             recResults.innerHTML = "";
 
             try {
+                const payload = {
+                    target_role: targetRole,
+                    skills: userSkills,
+                    current_skills: userSkills
+                };
+                if (userId) payload.user_id = Number(userId) || userId;
+                if (profileId) payload.profile_id = Number(profileId) || profileId;
+                if (email) payload.email = email;
+
                 const res = await fetch(`${API_BASE}/recommendations`, {
                     method: "POST",
                     headers: defaultHeaders,
-                    body: JSON.stringify({ target_role: targetRole, skills: userSkills })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(getSafeErrorMessage(data, "Recommendations could not be loaded."));
@@ -601,11 +731,11 @@
 
                         const courseTitle = document.createElement("div");
                         courseTitle.className = "rec-course";
-                        courseTitle.textContent = item.course;
+                        courseTitle.textContent = item.course || item.course_title || item.title;
 
                         const skillBadge = document.createElement("span");
                         skillBadge.className = "rec-skill-badge";
-                        skillBadge.textContent = `Skill Gap: ${item.skill}`;
+                        skillBadge.textContent = `Skill Gap: ${item.skill || item.skill_gap || item.name}`;
 
                         card.appendChild(courseTitle);
                         card.appendChild(skillBadge);
@@ -616,7 +746,7 @@
                 recResults.appendChild(container);
             } catch (err) {
                 recStatus.textContent = err.message;
-                recStatus.className = "status-msg error";
+                recStatus.classList.add("error");
             } finally {
                 generateRecsBtn.disabled = false;
             }
