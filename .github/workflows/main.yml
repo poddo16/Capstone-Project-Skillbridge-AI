@@ -2,17 +2,16 @@ name: SkillBridge CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   pull_request:
-    branches: [main]
+    branches: [ main ]
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -24,8 +23,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest pytest-cov
 
-      - name: Compile app package
+      - name: Compile check
         run: python -m compileall app
 
       - name: Run pytest with coverage
-        run: pytest -v --cov=app --cov-report=term-missing
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -v --cov=app --cov-report=term-missing
+        
